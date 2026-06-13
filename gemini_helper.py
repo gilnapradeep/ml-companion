@@ -1,12 +1,13 @@
 import os
-from dotenv import load_dotenv
+import streamlit as st
 from google import genai
 
-load_dotenv()
 
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+def get_gemini_api_key():
+    if "GEMINI_API_KEY" in st.secrets:
+        return st.secrets["GEMINI_API_KEY"]
+
+    return os.getenv("GEMINI_API_KEY")
 
 
 def explain_best_model(
@@ -17,35 +18,26 @@ def explain_best_model(
     numerical_cols,
     categorical_cols
 ):
+    api_key = get_gemini_api_key()
+
+    if not api_key:
+        return "Gemini API key not found. Add GEMINI_API_KEY in Streamlit Secrets."
+
+    client = genai.Client(api_key=api_key)
+
     prompt = f"""
-You are an AI Machine Learning mentor.
+Explain why the best model performed better.
 
-Explain why the best model performed better for this dataset.
+Dataset Shape: {dataset_shape}
+Target Column: {target_column}
+Problem Type: {problem_type}
+Numerical Columns: {numerical_cols}
+Categorical Columns: {categorical_cols}
 
-Dataset Shape:
-{dataset_shape}
-
-Target Column:
-{target_column}
-
-Problem Type:
-{problem_type}
-
-Numerical Columns:
-{numerical_cols}
-
-Categorical Columns:
-{categorical_cols}
-
-Model Comparison Results:
+Model Comparison:
 {comparison_df.to_string(index=False)}
 
-Explain in simple student-friendly language:
-1. Which model performed best
-2. Why it may have performed better
-3. What this tells us about the dataset
-4. Whether overfitting may be possible
-5. What improvement can be tried next
+Explain in simple student-friendly language.
 """
 
     try:
@@ -53,7 +45,6 @@ Explain in simple student-friendly language:
             model="gemini-2.5-flash",
             contents=prompt
         )
-
         return response.text
 
     except Exception as e:
